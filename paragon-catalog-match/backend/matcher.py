@@ -82,15 +82,20 @@ def search(
     scores = cosine_similarity(query_emb, catalog_embeddings)[0]
     top_indices = np.argsort(scores)[::-1][:top_k]
 
-    return [
-        {
+    seen: set[str] = set()
+    results = []
+    for i in top_indices:
+        sku = catalog_df.iloc[i]["sku"]
+        if sku in seen:
+            continue
+        seen.add(sku)
+        results.append({
             "catalog_id": catalog_df.iloc[i]["catalog_id"],
-            "sku": catalog_df.iloc[i]["sku"],
+            "sku": sku,
             "description": catalog_df.iloc[i]["catalog_description"],
             "score": round(float(scores[i]), 4),
-        }
-        for i in top_indices
-    ]
+        })
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +205,14 @@ class CatalogMatcher:
         candidates = search(
             query, self.catalog_df, self.catalog_embeddings, self.model, top_k=40
         )
+
+        seen: set[str] = set()
+        deduped = []
+        for r in candidates:
+            if r["sku"] not in seen:
+                seen.add(r["sku"])
+                deduped.append(r)
+        candidates = deduped
 
         threshold = 0.60
         filtered = [r for r in candidates if r["score"] >= threshold]
