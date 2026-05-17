@@ -75,3 +75,43 @@ def test_search_with_customer_id():
     )
     assert response.status_code == 200
     assert len(response.json()["results"]) == 3
+
+
+def test_personalized_search_returns_results():
+    """POST /search with customer_id returns 200 with 3 results including a score."""
+    response = client.post(
+        "/search", json={"query": "M8 flat washer", "customer_id": "CUST-002"}
+    )
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert len(results) == 3
+    assert "score" in results[0]
+
+
+def test_personalized_has_extra_score_fields():
+    """Personalized results include non-null semantic_score and preference_score."""
+    response = client.post(
+        "/search", json={"query": "flat washer", "customer_id": "CUST-001"}
+    )
+    assert response.status_code == 200
+    r = response.json()["results"][0]
+    assert r["semantic_score"] is not None
+    assert r["preference_score"] is not None
+
+
+def test_personalized_vs_base_different_results():
+    """Personalized search for CUST-002 returns a different ranked list than base search.
+
+    Note: the #1 result is the same product in both (the stainless M8 washer is the
+    top semantic AND top preference match for the pharma customer).  The ranking
+    diverges at positions #2 and #3, so we compare the full SKU lists.
+    """
+    base_results = client.post(
+        "/search", json={"query": "M8 flat washer"}
+    ).json()["results"]
+    personalized_results = client.post(
+        "/search", json={"query": "M8 flat washer", "customer_id": "CUST-002"}
+    ).json()["results"]
+    base_skus = [r["sku"] for r in base_results]
+    personalized_skus = [r["sku"] for r in personalized_results]
+    assert base_skus != personalized_skus

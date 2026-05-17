@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from data import get_catalog, get_customers, get_order_history
+from data import get_catalog, get_customer_profile, get_customers, get_order_history
 
 
 def test_catalog_loads():
@@ -53,3 +53,33 @@ def test_customers_sorted():
     """Customers are returned in ascending order by id."""
     ids = [c["id"] for c in get_customers()]
     assert ids == sorted(ids)
+
+
+def test_customer_profile_known_customer():
+    """CUST-001 profile is non-empty, contains STEEL ZINC, and all values are in [0, 1]."""
+    profile = get_customer_profile("CUST-001")
+    assert isinstance(profile, dict)
+    assert profile
+    assert "STEEL ZINC" in profile
+    assert all(0.0 <= v <= 1.0 for v in profile.values())
+
+
+def test_customer_profile_pharma():
+    """CUST-002 orders only 18-8 SS plain parts, so 18-8 SS normalizes to 1.0."""
+    profile = get_customer_profile("CUST-002")
+    assert "18-8 SS" in profile
+    assert profile["18-8 SS"] == 1.0
+
+
+def test_customer_profile_unknown():
+    """Unknown customer_id returns an empty dict without raising."""
+    profile = get_customer_profile("CUST-999")
+    assert isinstance(profile, dict)
+    assert profile == {}
+
+
+def test_customer_profile_all_values_normalized():
+    """CUST-003 profile max is exactly 1.0 and no value exceeds 1.0."""
+    profile = get_customer_profile("CUST-003")
+    assert max(profile.values()) == 1.0
+    assert all(v <= 1.0 for v in profile.values())

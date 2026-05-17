@@ -38,6 +38,8 @@ class SearchResult(BaseModel):
     sku: str
     description: str
     score: float
+    semantic_score: Optional[float] = None
+    preference_score: Optional[float] = None
 
 
 class SearchResponse(BaseModel):
@@ -87,7 +89,10 @@ def search(body: SearchRequest):
     if not body.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty")
     try:
-        raw = matcher.search(body.query)
+        if body.customer_id and body.customer_id.strip():
+            raw = matcher.search_personalized(body.query, body.customer_id)
+        else:
+            raw = matcher.search(body.query)
         results = [SearchResult(**r) for r in raw]
         return SearchResponse(query=body.query, results=results)
     except Exception as exc:

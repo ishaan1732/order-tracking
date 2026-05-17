@@ -181,6 +181,51 @@
     }
 
     /* -------------------------------------------------------------------------
+       Customer selector
+    -------------------------------------------------------------------------- */
+    .customer-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .customer-label {
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .customer-select {
+      flex: 1;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      padding: 8px 32px 8px 12px;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%238b92a5' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .customer-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.18);
+    }
+
+    .customer-select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* -------------------------------------------------------------------------
        Helper row
     -------------------------------------------------------------------------- */
     .helper-row {
@@ -208,10 +253,27 @@
     }
 
     /* -------------------------------------------------------------------------
+       History banner
+    -------------------------------------------------------------------------- */
+    .history-banner {
+      display: none;
+      background: #1a2040;
+      color: #60a5fa;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      margin-top: 24px;
+    }
+
+    .history-banner.visible {
+      display: block;
+    }
+
+    /* -------------------------------------------------------------------------
        Results section
     -------------------------------------------------------------------------- */
     .results-section {
-      margin-top: 40px;
+      margin-top: 20px;
       display: none;
     }
 
@@ -297,6 +359,19 @@
     }
 
     /* -------------------------------------------------------------------------
+       Personalization tag
+    -------------------------------------------------------------------------- */
+    .personalization-tag {
+      display: inline-block;
+      background: #2a2540;
+      color: #a78bfa;
+      font-size: 11px;
+      border-radius: 999px;
+      padding: 3px 10px;
+      margin-bottom: 12px;
+    }
+
+    /* -------------------------------------------------------------------------
        Confidence bar
     -------------------------------------------------------------------------- */
     .bar-track {
@@ -304,7 +379,7 @@
       height: 6px;
       background: var(--border);
       border-radius: 3px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       overflow: hidden;
     }
 
@@ -313,6 +388,20 @@
       border-radius: 3px;
       width: 0;
       transition: width 0.55s ease 0.1s;
+    }
+
+    /* -------------------------------------------------------------------------
+       Score breakdown
+    -------------------------------------------------------------------------- */
+    .score-breakdown {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 12px;
+    }
+
+    .score-breakdown span {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     /* -------------------------------------------------------------------------
@@ -385,11 +474,21 @@
         />
         <button id="searchBtn" class="search-btn">Search</button>
       </div>
+
+      <div class="customer-row">
+        <span class="customer-label">Customer</span>
+        <select id="customerSelect" class="customer-select">
+          <option value="">No customer selected</option>
+        </select>
+      </div>
+
       <div class="helper-row">
         <span class="helper-text">Searches across 955 active products</span>
         <span id="errorHint" class="error-hint">Please enter a description</span>
       </div>
     </section>
+
+    <div id="historyBanner" class="history-banner"></div>
 
     <section id="resultsSection" class="results-section">
       <div id="resultsLabel" class="results-label"></div>
@@ -404,15 +503,48 @@
     // -------------------------------------------------------------------------
     const API_BASE = "http://127.0.0.1:8000";
 
+    // Phrases that trigger the "showing recent orders" banner
+    const REORDER_PHRASES = [
+      "same as last time",
+      "same washers",
+      "usual",
+      "last order",
+      "last time",
+    ];
+
     // -------------------------------------------------------------------------
     // DOM refs
     // -------------------------------------------------------------------------
     const searchInput    = document.getElementById("searchInput");
     const searchBtn      = document.getElementById("searchBtn");
     const errorHint      = document.getElementById("errorHint");
+    const customerSelect = document.getElementById("customerSelect");
+    const historyBanner  = document.getElementById("historyBanner");
     const resultsSection = document.getElementById("resultsSection");
     const resultsLabel   = document.getElementById("resultsLabel");
     const cardsContainer = document.getElementById("cardsContainer");
+
+    // Tracks the currently selected customer name so cards can reference it
+    let selectedCustomerName = "";
+
+    // -------------------------------------------------------------------------
+    // loadCustomers — fetch /customers and populate the dropdown on page load
+    // -------------------------------------------------------------------------
+    async function loadCustomers() {
+      try {
+        const resp = await fetch(`${API_BASE}/customers`);
+        if (!resp.ok) return;
+        const customers = await resp.json();
+        customers.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = c.name;
+          customerSelect.appendChild(opt);
+        });
+      } catch (_) {
+        // Silently ignore — base search still works without the customer list
+      }
+    }
 
     // -------------------------------------------------------------------------
     // getScoreStyle — single source of truth for green / amber / red logic
@@ -432,15 +564,16 @@
     // setLoading — toggle button spinner and input disabled state
     // -------------------------------------------------------------------------
     function setLoading(on) {
-      searchInput.disabled = on;
-      searchBtn.disabled   = on;
-      searchBtn.innerHTML  = on ? '<div class="spinner"></div>' : "Search";
+      searchInput.disabled    = on;
+      searchBtn.disabled      = on;
+      customerSelect.disabled = on;
+      searchBtn.innerHTML     = on ? '<div class="spinner"></div>' : "Search";
     }
 
     // -------------------------------------------------------------------------
     // renderResults — build and insert cards from API response
     // -------------------------------------------------------------------------
-    function renderResults(query, results) {
+    function renderResults(query, results, customerName) {
       resultsSection.classList.add("visible");
       resultsLabel.textContent = `Results for "${query}"`;
       cardsContainer.innerHTML = "";
@@ -449,6 +582,20 @@
         const pct   = Math.round(result.score * 100);
         const style = getScoreStyle(result.score);
         const delay = index * 120;
+
+        // Optional personalization tag
+        const personalizationTag = customerName
+          ? `<div class="personalization-tag">Personalized for ${escapeHtml(customerName)}</div>`
+          : "";
+
+        // Optional score breakdown (only when both fields are non-null)
+        const hasBreakdown = result.semantic_score != null && result.preference_score != null;
+        const scoreBreakdown = hasBreakdown
+          ? `<div class="score-breakdown">
+               <span>Semantic match: ${Math.round(result.semantic_score * 100)}%</span>
+               <span>Material preference: ${Math.round(result.preference_score * 100)}%</span>
+             </div>`
+          : "";
 
         const card = document.createElement("div");
         card.className = "card";
@@ -462,9 +609,11 @@
               <span class="badge-label">match</span>
             </div>
           </div>
+          ${personalizationTag}
           <div class="bar-track">
             <div class="bar-fill" data-pct="${pct}" style="background:${style.bar};"></div>
           </div>
+          ${scoreBreakdown}
           <div class="card-bottom">
             <span class="card-meta">SKU: ${escapeHtml(result.sku)}</span>
             <span class="card-meta">ID: ${escapeHtml(result.catalog_id)}</span>
@@ -513,6 +662,22 @@
         return;
       }
 
+      // Resolve selected customer
+      const customerId = customerSelect.value;
+      selectedCustomerName = customerId
+        ? customerSelect.options[customerSelect.selectedIndex].text
+        : "";
+
+      // History banner — show when a reorder phrase + customer is detected
+      historyBanner.classList.remove("visible");
+      if (customerId) {
+        const lower = query.toLowerCase();
+        if (REORDER_PHRASES.some((p) => lower.includes(p))) {
+          historyBanner.textContent = `Showing recent orders for ${selectedCustomerName}`;
+          historyBanner.classList.add("visible");
+        }
+      }
+
       errorHint.classList.remove("visible");
       setLoading(true);
       resultsSection.classList.remove("visible");
@@ -521,7 +686,10 @@
         const response = await fetch(`${API_BASE}/search`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }),
+          body: JSON.stringify({
+            query,
+            customer_id: customerId || null,
+          }),
         });
 
         if (!response.ok) {
@@ -530,7 +698,7 @@
         }
 
         const data = await response.json();
-        renderResults(data.query, data.results);
+        renderResults(data.query, data.results, selectedCustomerName);
       } catch (_err) {
         renderError();
       } finally {
@@ -556,6 +724,11 @@
     searchInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") handleSearch();
     });
+
+    // -------------------------------------------------------------------------
+    // Init
+    // -------------------------------------------------------------------------
+    loadCustomers();
   </script>
 </body>
 </html>

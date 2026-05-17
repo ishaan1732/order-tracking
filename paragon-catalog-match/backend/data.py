@@ -188,6 +188,92 @@ def get_order_history() -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Customer material-preference profile
+# ---------------------------------------------------------------------------
+
+MATERIAL_ALIASES: dict[str, list[str]] = {
+    "STEEL ZINC": [
+        "STEEL ZINC", "STEEL ZN", "STEEL YEL ZINC",
+        "STEEL YEL ZN", "STEEL YELLOW ZINC", "STEEL YELLOW ZN",
+        "STEEL MECH ZINC", "STEEL MECH ZN",
+    ],
+    "STEEL PLAIN": [
+        "STEEL PLAIN", "STEEL PLN", "STEEL HDG",
+        "STEEL BLACK OXIDE",
+    ],
+    "18-8 SS": [
+        "18-8 SS", "18-8SS", "A2 SS", "316 SS",
+    ],
+    "SS ZINC": [
+        "SS ZINC", "SS ZN", "SS YEL ZINC", "SS YEL ZN",
+        "SS YELLOW ZINC", "SS YELLOW ZN", "SS MECH ZINC",
+        "SS MECH ZN",
+    ],
+    "SS PLAIN": [
+        "SS PLAIN", "SS PLN", "SS HDG", "SS BLACK OXIDE",
+    ],
+    "BRASS": [
+        "BRASS ZINC", "BRASS ZN", "BRASS PLAIN", "BRASS PLN",
+        "BRASS HDG", "BRASS MECH ZINC", "BRASS MECH ZN",
+        "BRASS YEL ZINC", "BRASS YELLOW ZINC", "BRASS YELLOW ZN",
+        "BRASS BLACK OXIDE",
+    ],
+    "ALLOY BLACK OXIDE": [
+        "ALLOY BLACK OXIDE",
+    ],
+    "ALLOY ZINC": [
+        "ALLOY ZINC", "ALLOY ZN", "ALLOY MECH ZINC",
+        "ALLOY MECH ZN", "ALLOY YEL ZINC", "ALLOY YELLOW ZINC",
+    ],
+    "ALLOY PLAIN": [
+        "ALLOY PLAIN", "ALLOY PLN", "ALLOY HDG",
+    ],
+    "HDG": [
+        "STEEL HDG", "BRASS HDG", "ALLOY HDG", "SS HDG",
+    ],
+    "MECH ZINC": [
+        "MECH ZINC", "MECH ZN",
+    ],
+    "YEL ZINC": [
+        "YEL ZINC", "YEL ZN", "YELLOW ZINC", "YELLOW ZN",
+    ],
+}
+
+
+def get_customer_profile(customer_id: str) -> dict:
+    """Return a normalized material-preference profile for the given customer.
+
+    Scans the customer's order history and tallies quantity-weighted hits for
+    each canonical material in MATERIAL_ALIASES (a description matches a
+    canonical if any of its alias strings appear as a substring).  The result
+    is normalized so the dominant material scores 1.0 and all others are
+    proportional to it.  Returns {} if the customer has no history or no
+    aliases match.
+
+    Example:
+        {"STEEL ZINC": 1.0, "YEL ZINC": 0.239, "STEEL PLAIN": 0.224}
+    """
+    df = get_order_history_df()
+    rows = df[df["customer_id"] == customer_id]
+    if rows.empty:
+        return {}
+
+    totals: dict[str, int] = {}
+    for _, row in rows.iterrows():
+        desc = str(row["catalog_description"]).upper()
+        qty = int(row["quantity"])
+        for canonical, aliases in MATERIAL_ALIASES.items():
+            if any(alias in desc for alias in aliases):
+                totals[canonical] = totals.get(canonical, 0) + qty
+
+    if not totals:
+        return {}
+
+    max_val = max(totals.values())
+    return {kw: round(v / max_val, 4) for kw, v in totals.items()}
+
+
+# ---------------------------------------------------------------------------
 # __main__ — smoke-test every public function
 # ---------------------------------------------------------------------------
 
