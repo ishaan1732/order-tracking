@@ -220,6 +220,7 @@ class CatalogMatcher:
             threshold = 0.55
             filtered = [r for r in candidates if r["score"] >= threshold]
 
+        # Build results with blended scores
         results = []
         for r in filtered:
             semantic_score = r["score"]
@@ -233,6 +234,16 @@ class CatalogMatcher:
                 "semantic_score": semantic_score,
                 "preference_score": round(pref_score, 4),
             })
+
+        # Check if personalization has any signal at all
+        max_pref = max(r["preference_score"] for r in results) if results else 0
+
+        if max_pref == 0:
+            # No candidate matched customer materials at all
+            # Reset scores to pure semantic so selecting a customer
+            # never penalizes the user
+            for r in results:
+                r["score"] = r["semantic_score"]
 
         results.sort(key=lambda x: x["score"], reverse=True)
         return results[:3]
