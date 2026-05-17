@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paragon | Catalog Search</title>
+  <style>
+    /* -------------------------------------------------------------------------
+       Reset & base
+    -------------------------------------------------------------------------- */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg:           #0f1117;
+      --surface:      #1e2130;
+      --border:       #2e3250;
+      --border-hover: #3d4570;
+      --accent:       #4f6ef7;
+      --accent-hover: #6b85f8;
+      --text:         #f1f2f6;
+      --muted:        #8b92a5;
+
+      --green-bg:   #1a3a2a;
+      --green-text: #4ade80;
+      --amber-bg:   #3a2e1a;
+      --amber-text: #fbbf24;
+      --red-bg:     #3a1a1a;
+      --red-text:   #f87171;
+      --error-bg:   #2a1a1a;
+      --error-border: #5a2a2a;
+    }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 56px 20px 100px;
+    }
+
+    /* -------------------------------------------------------------------------
+       Scrollbar
+    -------------------------------------------------------------------------- */
+    ::-webkit-scrollbar        { width: 8px; }
+    ::-webkit-scrollbar-track  { background: var(--bg); }
+    ::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* -------------------------------------------------------------------------
+       Layout
+    -------------------------------------------------------------------------- */
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* -------------------------------------------------------------------------
+       Header
+    -------------------------------------------------------------------------- */
+    .header {
+      margin-bottom: 44px;
+    }
+
+    .brand {
+      font-size: 30px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 5px;
+      letter-spacing: 0.01em;
+    }
+
+    /* -------------------------------------------------------------------------
+       Search row
+    -------------------------------------------------------------------------- */
+    .search-row {
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 16px;
+      font-family: inherit;
+      padding: 16px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      min-width: 0;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.18);
+    }
+
+    .search-input.shake {
+      animation: flash-red 0.45s ease;
+    }
+
+    .search-input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    @keyframes flash-red {
+      0%, 100% { border-color: var(--border);  box-shadow: none; }
+      30%, 70%  { border-color: var(--red-text); box-shadow: 0 0 0 3px rgba(248,113,113,0.18); }
+    }
+
+    /* -------------------------------------------------------------------------
+       Search button
+    -------------------------------------------------------------------------- */
+    .search-btn {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      font-family: inherit;
+      border: none;
+      border-radius: 10px;
+      padding: 0 28px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      min-width: 108px;
+      transition: background 0.2s ease, transform 0.1s ease;
+    }
+
+    .search-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .search-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .search-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* -------------------------------------------------------------------------
+       Spinner
+    -------------------------------------------------------------------------- */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* -------------------------------------------------------------------------
+       Helper row
+    -------------------------------------------------------------------------- */
+    .helper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      min-height: 20px;
+    }
+
+    .helper-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .error-hint {
+      font-size: 13px;
+      color: var(--red-text);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .error-hint.visible {
+      opacity: 1;
+    }
+
+    /* -------------------------------------------------------------------------
+       Results section
+    -------------------------------------------------------------------------- */
+    .results-section {
+      margin-top: 40px;
+      display: none;
+    }
+
+    .results-section.visible {
+      display: block;
+    }
+
+    .results-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      letter-spacing: 0.01em;
+    }
+
+    /* -------------------------------------------------------------------------
+       Result card
+    -------------------------------------------------------------------------- */
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 12px;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: card-in 0.38s ease forwards;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      cursor: default;
+    }
+
+    .card:last-child {
+      margin-bottom: 0;
+    }
+
+    .card:hover {
+      border-color: var(--border-hover);
+      box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    }
+
+    @keyframes card-in {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-description {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.45;
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* -------------------------------------------------------------------------
+       Confidence badge
+    -------------------------------------------------------------------------- */
+    .badge {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+      border-radius: 999px;
+      padding: 5px 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge-pct {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .badge-label {
+      font-size: 12px;
+      font-weight: 400;
+      opacity: 0.85;
+    }
+
+    /* -------------------------------------------------------------------------
+       Confidence bar
+    -------------------------------------------------------------------------- */
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      width: 0;
+      transition: width 0.55s ease 0.1s;
+    }
+
+    /* -------------------------------------------------------------------------
+       Card bottom
+    -------------------------------------------------------------------------- */
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* -------------------------------------------------------------------------
+       Error card
+    -------------------------------------------------------------------------- */
+    .error-card {
+      background: var(--error-bg);
+      border: 1.5px solid var(--error-border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      opacity: 0;
+      animation: card-in 0.3s ease forwards;
+    }
+
+    .error-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(248,113,113,0.12);
+      border: 1.5px solid var(--red-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: var(--red-text);
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .error-message {
+      font-size: 14px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="header">
+      <div class="brand">Paragon</div>
+      <div class="subtitle">Industrial Catalog Search</div>
+    </header>
+
+    <section class="search-section">
+      <div class="search-row">
+        <input
+          id="searchInput"
+          class="search-input"
+          type="text"
+          placeholder="Describe what you're looking for... e.g. M8 flat washer, hex nut 1/2 inch, SHCS 7/16 x 2-1/2"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="searchBtn" class="search-btn">Search</button>
+      </div>
+      <div class="helper-row">
+        <span class="helper-text">Searches across 955 active products</span>
+        <span id="errorHint" class="error-hint">Please enter a description</span>
+      </div>
+    </section>
+
+    <section id="resultsSection" class="results-section">
+      <div id="resultsLabel" class="results-label"></div>
+      <div id="cardsContainer"></div>
+    </section>
+
+  </div>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // Config — change this to point at a different backend
+    // -------------------------------------------------------------------------
+    const API_BASE = "http://127.0.0.1:8000";
+
+    // -------------------------------------------------------------------------
+    // DOM refs
+    // -------------------------------------------------------------------------
+    const searchInput    = document.getElementById("searchInput");
+    const searchBtn      = document.getElementById("searchBtn");
+    const errorHint      = document.getElementById("errorHint");
+    const resultsSection = document.getElementById("resultsSection");
+    const resultsLabel   = document.getElementById("resultsLabel");
+    const cardsContainer = document.getElementById("cardsContainer");
+
+    // -------------------------------------------------------------------------
+    // getScoreStyle — single source of truth for green / amber / red logic
+    // -------------------------------------------------------------------------
+    function getScoreStyle(score) {
+      const pct = Math.round(score * 100);
+      if (pct >= 75) {
+        return { bg: "var(--green-bg)", color: "var(--green-text)", bar: "var(--green-text)" };
+      } else if (pct >= 50) {
+        return { bg: "var(--amber-bg)", color: "var(--amber-text)", bar: "var(--amber-text)" };
+      } else {
+        return { bg: "var(--red-bg)",   color: "var(--red-text)",   bar: "var(--red-text)"   };
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // setLoading — toggle button spinner and input disabled state
+    // -------------------------------------------------------------------------
+    function setLoading(on) {
+      searchInput.disabled = on;
+      searchBtn.disabled   = on;
+      searchBtn.innerHTML  = on ? '<div class="spinner"></div>' : "Search";
+    }
+
+    // -------------------------------------------------------------------------
+    // renderResults — build and insert cards from API response
+    // -------------------------------------------------------------------------
+    function renderResults(query, results) {
+      resultsSection.classList.add("visible");
+      resultsLabel.textContent = `Results for "${query}"`;
+      cardsContainer.innerHTML = "";
+
+      results.forEach((result, index) => {
+        const pct   = Math.round(result.score * 100);
+        const style = getScoreStyle(result.score);
+        const delay = index * 120;
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.animationDelay = `${delay}ms`;
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div class="card-description">${escapeHtml(result.description)}</div>
+            <div class="badge" style="background:${style.bg}; color:${style.color};">
+              <span class="badge-pct">${pct}%</span>
+              <span class="badge-label">match</span>
+            </div>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" data-pct="${pct}" style="background:${style.bar};"></div>
+          </div>
+          <div class="card-bottom">
+            <span class="card-meta">SKU: ${escapeHtml(result.sku)}</span>
+            <span class="card-meta">ID: ${escapeHtml(result.catalog_id)}</span>
+          </div>
+        `;
+
+        cardsContainer.appendChild(card);
+
+        // Animate the bar fill after the card's stagger delay so it grows in
+        // rather than appearing fully drawn.
+        setTimeout(() => {
+          const fill = card.querySelector(".bar-fill");
+          if (fill) fill.style.width = `${pct}%`;
+        }, delay + 80);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // renderError — show a single error card
+    // -------------------------------------------------------------------------
+    function renderError() {
+      resultsSection.classList.add("visible");
+      resultsLabel.textContent = "";
+      cardsContainer.innerHTML = `
+        <div class="error-card">
+          <div class="error-icon">✕</div>
+          <div class="error-message">Something went wrong. Please try again.</div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // handleSearch — validate → load → fetch → render
+    // -------------------------------------------------------------------------
+    async function handleSearch() {
+      const query = searchInput.value.trim();
+
+      if (!query) {
+        // Flash border red and show hint
+        searchInput.classList.remove("shake");
+        void searchInput.offsetWidth; // force reflow to restart animation
+        searchInput.classList.add("shake");
+
+        errorHint.classList.add("visible");
+        setTimeout(() => errorHint.classList.remove("visible"), 2800);
+        return;
+      }
+
+      errorHint.classList.remove("visible");
+      setLoading(true);
+      resultsSection.classList.remove("visible");
+
+      try {
+        const response = await fetch(`${API_BASE}/search`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query }),
+        });
+
+        if (!response.ok) {
+          renderError();
+          return;
+        }
+
+        const data = await response.json();
+        renderResults(data.query, data.results);
+      } catch (_err) {
+        renderError();
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // escapeHtml — prevent XSS when inserting user / API data into innerHTML
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // -------------------------------------------------------------------------
+    // Event listeners
+    // -------------------------------------------------------------------------
+    searchBtn.addEventListener("click", handleSearch);
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleSearch();
+    });
+  </script>
+</body>
+</html>

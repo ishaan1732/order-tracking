@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+sentence-transformers
+numpy
+pandas
+scikit-learn
+python-dotenv
